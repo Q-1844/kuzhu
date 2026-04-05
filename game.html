@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生物对战游戏</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            cursor: crosshair;
+        }
+
+        .atmosphere-bg {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 120% 100% at 20% 10%, rgba(60,60,70,0.15) 0%, transparent 50%),
+                radial-gradient(ellipse 80% 80% at 80% 90%, rgba(40,40,50,0.2) 0%, transparent 45%),
+                radial-gradient(ellipse 60% 60% at 50% 50%, rgba(30,30,35,0.1) 0%, transparent 60%),
+                linear-gradient(180deg, #0d0d10 0%, #080810 40%, #0a0a0f 70%, #0e0e14 100%);
+        }
+
+        .atmosphere-bg::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(circle at 15% 25%, rgba(255,255,255,0.03) 0%, transparent 35%),
+                radial-gradient(circle at 85% 65%, rgba(255,255,255,0.02) 0%, transparent 30%);
+            pointer-events: none;
+        }
+
+        .atmosphere-bg::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 2;
+        }
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .menu-panel, .level-info {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border: 1px solid #333;
+            pointer-events: auto;
+        }
+        .menu-panel h1, .level-info h2 {
+            color: #fff;
+            font-size: 32px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .level-btn {
+            display: block;
+            width: 300px;
+            padding: 15px 20px;
+            margin: 10px 0;
+            background: transparent;
+            border: 1px solid #666;
+            color: #ccc;
+            font-family: inherit;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .level-btn:hover {
+            background: #222;
+            border-color: #999;
+            color: #fff;
+        }
+        .level-btn.active {
+            border-color: #fff;
+            color: #fff;
+        }
+        .controls-hint {
+            color: #666;
+            font-size: 13px;
+            margin-top: 25px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        .hidden { display: none !important; }
+        .level-indicator {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #888;
+            font-size: 14px;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .pretext-layer {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .pretext-line {
+            position: absolute;
+            white-space: pre;
+            font-size: 11px;
+            line-height: 18px;
+            color: rgba(255, 255, 255, 0.1);
+            z-index: 1;
+        }
+
+        #welcomeOverlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 100;
+            background: #000;
+            cursor: none;
+        }
+        #welcomeOverlay .warning {
+            position: fixed;
+            top: 6%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #666666;
+            text-align: center;
+            z-index: 110;
+            pointer-events: none;
+            letter-spacing: 8px;
+            text-shadow: 0 0 12px #ffffff, 0 0 25px #999999;
+            animation: flicker 3s infinite alternate;
+        }
+        #welcomeOverlay .warning h1 {
+            font-family: 'Impact', sans-serif;
+            font-size: 48px;
+            font-weight: 900;
+            margin: 0 0 6px 0;
+        }
+        #welcomeOverlay .warning p {
+            font-size: 16px;
+            margin: 0;
+            opacity: 0.8;
+            letter-spacing: 4px;
+        }
+        @keyframes flicker {
+            0% { opacity: 1; }
+            5% { opacity: 0.8; }
+            10% { opacity: 1; }
+            15% { opacity: 0.7; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            85% { opacity: 0.85; }
+            90% { opacity: 1; }
+            95% { opacity: 0.75; }
+            100% { opacity: 1; }
+        }
+        #flashOverlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 200;
+            transition: opacity 0.08s ease-out;
+        }
+        #enterButton {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 180px;
+            height: 80px;
+            background: transparent;
+            border: 2px solid #444444;
+            color: #888888;
+            font-family: 'Impact', sans-serif;
+            font-size: 36px;
+            font-weight: 900;
+            letter-spacing: 12px;
+            text-align: center;
+            line-height: 80px;
+            z-index: 120;
+            pointer-events: none;
+            text-shadow: 0 0 8px #ffffff, 0 0 15px #666666;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.1), inset 0 0 20px rgba(255, 255, 255, 0.05);
+            animation: buttonPulse 4s infinite ease-in-out;
+        }
+        @keyframes buttonPulse {
+            0%, 100% { border-color: #444444; color: #888888; }
+            50% { border-color: #666666; color: #aaaaaa; }
+        }
+        #vignette {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.7) 100%);
+            pointer-events: none;
+            z-index: 150;
+        }
+        #successMessage {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ffffff;
+            font-size: 24px;
+            letter-spacing: 6px;
+            z-index: 210;
+            opacity: 0;
+            pointer-events: none;
+            text-shadow: 0 0 20px #ffffff;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div id="flashOverlay"></div>
+    <div id="vignette"></div>
+
+    <div id="welcomeOverlay">
+        <div class="warning">
+            <h1>ABOMINATION</h1>
+            <p>CLICK TO TRIGGER LETHAL STRIKE</p>
+        </div>
+        <div id="enterButton">苦诛</div>
+        <div id="successMessage">准备就绪</div>
+    </div>
+
+    <div class="atmosphere-bg"></div>
+
+    <div class="pretext-layer" id="pretextLayer"></div>
+
+    <div class="ui-overlay hidden" id="menuOverlay">
+        <div class="menu-panel">
+            <h1>选择关卡</h1>
+            <button class="level-btn" onclick="startLevel(1)">第1关 - 蜈蚣</button>
+            <button class="level-btn" onclick="startLevel(2)">第2关 - 蜘蛛</button>
+            <button class="level-btn" onclick="startLevel(3)">第3关 - 祖龙</button>
+            <p class="controls-hint">
+                WASD/方向键 - 移动 | 鼠标左键 - 射击 | 空格 - 闪避<br>
+                ESC - 返回菜单 | Shift - 重来/继续
+            </p>
+        </div>
+    </div>
+
+    <div class="level-indicator hidden" id="levelIndicator">当前: 第1关 - 蜈蚣</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script src="exploration_map.js"></script>
+<script src="wugong.js"></script>
+<script src="wugong_chase.js"></script>
+<script src="wugong_skills.js"></script>
+<script src="zhizhu.js"></script>
+<script src="zhizhu_chase.js"></script>
+<script src="zulong.js"></script>
+<script src="zulong_chase.js"></script>
+<script src="zulong_skills.js"></script>
+<script src="combat_system.js"></script>
+<script src="zhujue/stickman.js"></script>
+<script src="zhujue/bullet.js"></script>
+<script src="zhujue/teleport.js"></script>
+<script src="pretext_layer.js"></script>
+<script src="welcome_screen.js"></script>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let pretextLayer = new PretextTextLayer('pretextLayer');
+let welcomeScreen = null;
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', () => {
+    if (gameState === 'playing' && pretextLayer) {
+        pretextLayer.init();
+    }
+});
+
+let gameState = 'welcome';
+let currentLevel = null;
+const keys = {};
+let spacePressed = false;
+
+function showMenu() {
+    document.getElementById('welcomeOverlay').style.display = 'none';
+    document.getElementById('menuOverlay').classList.remove('hidden');
+    gameState = 'menu';
+}
+
+function initWelcomeScreen() {
+    welcomeScreen = new WelcomeScreen(
+        document.getElementById('welcomeOverlay'),
+        showMenu
+    );
+    welcomeScreen.init();
+}
+
+window.addEventListener('load', () => {
+    initWelcomeScreen();
+});
+
+class BaseLevel {
+    constructor(canvas, ctx, levelNumber) {
+        this.canvas = canvas;
+        this.ctx = ctx;
+        this.levelNumber = levelNumber;
+        this.stickman = null;
+        this.teleport = null;
+        this.bulletSystem = null;
+        this.combatSystem = null;
+        this.enemy = null;
+        this.spawnEffect = null;
+        this.gameResult = null;
+    }
+    
+    init() {
+        this.stickman = new Stickman(100, this.canvas.height / 2);
+        this.teleport = new TeleportEffect();
+        this.bulletSystem = new BulletSystem();
+        this.combatSystem = new CombatSystem();
+        this.spawnEffect = { timer: 1.2, maxTimer: 1.2, alpha: 0.25 };
+        this.gameResult = null;
+    }
+    
+    update(deltaTime) {
+        if (this.gameResult && this.gameResult !== 'defeat') return;
+        
+        const isDefeated = this.gameResult === 'defeat';
+        
+        if (!isDefeated) {
+            if (this.spawnEffect && this.spawnEffect.timer > 0) {
+                this.spawnEffect.timer -= deltaTime;
+                this.spawnEffect.alpha = Math.max(0, (this.spawnEffect.timer / this.spawnEffect.maxTimer) * 0.65);
+            }
+            
+            this.stickman.update(keys, deltaTime);
+            this.teleport.update(deltaTime);
+            this.bulletSystem.fire(this.stickman, this.stickman.mouseX, this.stickman.mouseY, performance.now());
+            
+            if (this.combatSystem && this.enemy) {
+                this.enemy.update(deltaTime);
+                
+                this.checkBulletCollisions();
+                this.checkPlayerEnemyCollision();
+            }
+        }
+        
+        if (this.combatSystem) {
+            this.combatSystem.update(deltaTime);
+        }
+        this.bulletSystem.update(deltaTime);
+    }
+    
+    checkBulletCollisions() {
+        if (!this.bulletSystem || !this.enemy || this.enemy.isDead) return;
+        
+        const bullets = this.bulletSystem.bullets;
+        const enemyPositions = this.getEnemyHitboxes();
+        
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const bullet = bullets[i];
+            
+            for (const pos of enemyPositions) {
+                const dist = Math.hypot(bullet.x - pos.x, bullet.y - pos.y);
+                
+                if (dist < pos.radius + bullet.radius) {
+                    const damage = this.enemy.takeDamage(bullet.damage);
+                    this.combatSystem.addHitEffect(bullet.x, bullet.y, false);
+                    bullets.splice(i, 1);
+                    
+                    if (this.enemy.isDead) {
+                        this.onEnemyDefeated();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    
+    checkPlayerEnemyCollision() {
+        if (!this.stickman || !this.enemy || this.enemy.isDead) return;
+        if (this.combatSystem.isInvincible) return;
+        
+        const playerPos = this.stickman.getBodyCenter();
+        const enemyPositions = this.getEnemyHitboxes();
+        
+        for (const pos of enemyPositions) {
+            const dist = Math.hypot(playerPos.x - pos.x, playerPos.y - pos.y);
+            
+            if (dist < this.stickman.collisionRadius + pos.radius * 0.7) {
+                if (this.combatSystem.takeDamage()) {
+                    this.combatSystem.addHitEffect(this.stickman.x, this.stickman.y, true);
+                    this.pushPlayerAway(pos.x, pos.y);
+                    
+                    if (this.combatSystem.playerLives <= 0) {
+                        this.onPlayerDefeated();
+                    }
+                }
+                break;
+            }
+        }
+    }
+    
+    pushPlayerAway(enemyX, enemyY) {
+        const dx = this.stickman.x - enemyX;
+        const dy = this.stickman.y - enemyY;
+        const dist = Math.hypot(dx, dy) || 1;
+        
+        let pushDist = 640;
+        if (this.levelNumber === 1) pushDist = 400;
+        else if (this.levelNumber === 2) pushDist = 520;
+        else if (this.levelNumber === 3) pushDist = 640;
+        
+        const nx = dx / dist;
+        const ny = dy / dist;
+        
+        this.stickman.x += nx * pushDist;
+        this.stickman.y += ny * pushDist;
+        
+        const margin = 50;
+        this.stickman.x = Math.max(margin, Math.min(this.canvas.width - margin, this.stickman.x));
+        this.stickman.y = Math.max(margin, Math.min(this.canvas.height - margin, this.stickman.y));
+    }
+    
+    getEnemyHitboxes() { return []; }
+
+    getPretextObstacles() {
+        const obstacles = [];
+        if (this.stickman) {
+            obstacles.push({ x: this.stickman.x, y: this.stickman.y, r: 45 });
+        }
+        if (this.bulletSystem && this.bulletSystem.bullets) {
+            for (const bullet of this.bulletSystem.bullets) {
+                obstacles.push({ x: bullet.x, y: bullet.y, r: 12 });
+            }
+        }
+        return obstacles;
+    }
+    
+    onEnemyDefeated() {
+        if (this.levelNumber === 3) {
+            this.gameResult = 'victory';
+        } else {
+            this.gameResult = 'nextLevel';
+        }
+    }
+    
+    onPlayerDefeated() {
+        this.gameResult = 'defeat';
+        if (this.enemy) {
+            this.enemy.hitFlashTimer = 0;
+        }
+    }
+    
+    draw() {
+        if (this.spawnEffect && this.spawnEffect.alpha > 0) {
+            this.ctx.save();
+            this.ctx.globalAlpha = this.spawnEffect.alpha;
+            this.ctx.fillStyle = '#ffffff';
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            this.ctx.restore();
+        }
+        
+        if (this.gameResult !== 'defeat') {
+            this.teleport.draw(this.ctx, this.stickman);
+            this.bulletSystem.draw(this.ctx);
+            const legData = this.stickman.updateLegs(0.016);
+            this.stickman.draw(this.ctx, legData);
+        }
+        
+        if (this.combatSystem) {
+            this.combatSystem.draw(this.ctx, this.canvas.width, this.canvas.height);
+            this.combatSystem.drawHearts(this.ctx, this.canvas.width);
+        }
+        
+        if (this.enemy) {
+            this.drawEnemyHealthBar();
+        }
+        
+        if (this.gameResult) {
+            this.drawGameResult();
+        }
+    }
+    
+    drawGameResult() {
+        this.ctx.save();
+        this.ctx.fillStyle = '#ffffff';
+        this.ctx.font = '24px Courier New';
+        this.ctx.textAlign = 'center';
+        
+        let message = '';
+        let subMessage = '';
+        
+        if (this.gameResult === 'defeat') {
+            message = '点击 Shift 重来';
+        } else if (this.gameResult === 'nextLevel') {
+            message = '下一关';
+            subMessage = '点击 Shift 继续';
+        } else if (this.gameResult === 'victory') {
+            message = '你成功的杀死了神！！！';
+            subMessage = '点击空格键返回菜单';
+        }
+        
+        this.ctx.fillText(message, this.canvas.width / 2, this.canvas.height / 2 - 20);
+        if (subMessage) {
+            this.ctx.font = '16px Courier New';
+            this.ctx.fillStyle = '#888888';
+            this.ctx.fillText(subMessage, this.canvas.width / 2, this.canvas.height / 2 + 20);
+        }
+        
+        this.ctx.restore();
+    }
+    
+    drawEnemyHealthBar() {
+        if (!this.enemy) return;
+        const barWidth = 363;
+        const barHeight = 14;
+        const x = this.canvas.width / 2 - barWidth / 2;
+        const y = 56;
+        this.enemy.drawHealthBar(this.ctx, x, y, barWidth, barHeight);
+    }
+    
+    cleanup() {
+        this.stickman = null;
+        this.teleport = null;
+        this.bulletSystem = null;
+        this.combatSystem = null;
+        this.enemy = null;
+        this.spawnEffect = null;
+        this.gameResult = null;
+    }
+    
+    handleKeyDown(e) {
+        if (e.code === 'Space') {
+            spacePressed = true;
+            e.preventDefault();
+
+            if (!this.gameResult) {
+                this.teleport.teleport(this.stickman, this.stickman.velocityX, this.stickman.velocityY);
+            }
+        }
+
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+            e.preventDefault();
+
+            if (this.gameResult === 'defeat') {
+                this.restart();
+            } else if (this.gameResult === 'nextLevel') {
+                startLevel(this.levelNumber + 1);
+            } else if (this.gameResult === 'victory') {
+                returnToMenu();
+            }
+        }
+    }
+    
+    handleKeyUp(e) {
+        if (e.code === 'Space') {
+            spacePressed = false;
+        }
+    }
+    
+    restart() {
+        this.cleanup();
+        this.init();
+        this.initEnemy();
+    }
+    
+    initEnemy() {}
+    
+    handleMouseDown(e) {
+        if (e.button === 0 && !this.gameResult) {
+            this.bulletSystem.startFire();
+        }
+    }
+    
+    handleMouseUp(e) {
+        if (e.button === 0) {
+            this.bulletSystem.stopFire();
+        }
+    }
+    
+    handleMouseMove(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.stickman.setMousePosition(e.clientX - rect.left, e.clientY - rect.top);
+    }
+    
+    handleMouseLeave() {
+        if (this.bulletSystem) {
+            this.bulletSystem.stopFire();
+        }
+    }
+}
+
+class LevelCentipede extends BaseLevel {
+    constructor(canvas, ctx) {
+        super(canvas, ctx, 1);
+        this.config = {
+            segmentCount: 50,
+            segmentLength: 11,
+            bodyRadius: 14,
+            legMinLength: 22,
+            legMaxLength: 55,
+            legSegments: 3,
+            stepDistance: 28,
+            stepHeight: 20,
+            followSpeed: 0.8,
+            lineWidth: 1.4
+        };
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.segments = [];
+        this.globalStepPhase = 0;
+        this.segmentsInitialized = false;
+        this.chaseController = null;
+        this.skillSystem = null;
+    }
+
+    init() {
+        super.init();
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        window.addEventListener('resize', () => this.explorationMap.resize(this.canvas.width, this.canvas.height));
+        
+        this.vMouse = new CentipedeVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new CentipedeChaseController(this.vMouse, this.config);
+        this.skillSystem = new CentipedeSkillSystem(this.canvas, this.chaseController);
+        this.chaseController.setSkillSystem(this.skillSystem);
+        this.vMouse.setChaseController(this.chaseController);
+        this.segments = [];
+        for (let i = 0; i < this.config.segmentCount; i++) {
+            this.segments.push(new CentipedeBodySegment(this.config.segmentLength, i, this.config.segmentCount, this.config));
+        }
+        
+        const headAngle = this.vMouse.wanderAngle || Math.PI;
+        this.segments[0].x = this.vMouse.x;
+        this.segments[0].y = this.vMouse.y;
+        this.segments[0].targetX = this.vMouse.x;
+        this.segments[0].targetY = this.vMouse.y;
+        this.segments[0].angle = headAngle;
+
+        for (let i = 1; i < this.segments.length; i++) {
+            const prev = this.segments[i - 1];
+            const seg = this.segments[i];
+            seg.angle = headAngle;
+            seg.x = prev.x + Math.cos(headAngle + Math.PI) * prev.length;
+            seg.y = prev.y + Math.sin(headAngle + Math.PI) * prev.length;
+            seg.targetX = seg.x;
+            seg.targetY = seg.y;
+        }
+
+        for (let i = 0; i < this.segments.length; i++) {
+            const seg = this.segments[i];
+            const normalLeft = seg.angle + Math.PI / 2;
+            const normalRight = seg.angle - Math.PI / 2;
+            const baseOffset = this.config.bodyRadius * 0.95;
+            
+            seg.leftLeg.baseX = seg.x + Math.cos(normalLeft) * baseOffset;
+            seg.leftLeg.baseY = seg.y + Math.sin(normalLeft) * baseOffset;
+            seg.leftLeg.targetX = seg.x + Math.cos(seg.angle + Math.PI / 2) * seg.legLength;
+            seg.leftLeg.targetY = seg.y + Math.sin(seg.angle + Math.PI / 2) * seg.legLength;
+            seg.leftLeg.startX = seg.leftLeg.targetX;
+            seg.leftLeg.startY = seg.leftLeg.targetY;
+            seg.leftLeg.endX = seg.leftLeg.targetX;
+            seg.leftLeg.endY = seg.leftLeg.targetY;
+            
+            seg.rightLeg.baseX = seg.x + Math.cos(normalRight) * baseOffset;
+            seg.rightLeg.baseY = seg.y + Math.sin(normalRight) * baseOffset;
+            seg.rightLeg.targetX = seg.x + Math.cos(seg.angle - Math.PI / 2) * seg.legLength;
+            seg.rightLeg.targetY = seg.y + Math.sin(seg.angle - Math.PI / 2) * seg.legLength;
+            seg.rightLeg.startX = seg.rightLeg.targetX;
+            seg.rightLeg.startY = seg.rightLeg.targetY;
+            seg.rightLeg.endX = seg.rightLeg.targetX;
+            seg.rightLeg.endY = seg.rightLeg.targetY;
+        }
+        
+        this.skillSystem.setSegments(this.segments);
+        this.globalStepPhase = 0;
+        this.segmentsInitialized = true;
+        this.startupFrameCount = 0;
+
+        this.enemy = new Enemy(35000, '蜈蚣');
+    }
+    
+    initEnemy() {
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        this.vMouse = new CentipedeVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new CentipedeChaseController(this.vMouse, this.config);
+        this.skillSystem = new CentipedeSkillSystem(this.canvas, this.chaseController);
+        this.chaseController.setSkillSystem(this.skillSystem);
+        this.vMouse.setChaseController(this.chaseController);
+        this.segments = [];
+        for (let i = 0; i < this.config.segmentCount; i++) {
+            this.segments.push(new CentipedeBodySegment(this.config.segmentLength, i, this.config.segmentCount, this.config));
+        }
+        
+        const headAngle = this.vMouse.wanderAngle || Math.PI;
+        this.segments[0].x = this.vMouse.x;
+        this.segments[0].y = this.vMouse.y;
+        this.segments[0].targetX = this.vMouse.x;
+        this.segments[0].targetY = this.vMouse.y;
+        this.segments[0].angle = headAngle;
+
+        for (let i = 1; i < this.segments.length; i++) {
+            const prev = this.segments[i - 1];
+            const seg = this.segments[i];
+            seg.angle = headAngle;
+            seg.x = prev.x + Math.cos(headAngle + Math.PI) * prev.length;
+            seg.y = prev.y + Math.sin(headAngle + Math.PI) * prev.length;
+            seg.targetX = seg.x;
+            seg.targetY = seg.y;
+        }
+
+        for (let i = 0; i < this.segments.length; i++) {
+            const seg = this.segments[i];
+            const normalLeft = seg.angle + Math.PI / 2;
+            const normalRight = seg.angle - Math.PI / 2;
+            const baseOffset = this.config.bodyRadius * 0.95;
+            
+            seg.leftLeg.baseX = seg.x + Math.cos(normalLeft) * baseOffset;
+            seg.leftLeg.baseY = seg.y + Math.sin(normalLeft) * baseOffset;
+            seg.leftLeg.targetX = seg.x + Math.cos(seg.angle + Math.PI / 2) * seg.legLength;
+            seg.leftLeg.targetY = seg.y + Math.sin(seg.angle + Math.PI / 2) * seg.legLength;
+            seg.leftLeg.startX = seg.leftLeg.targetX;
+            seg.leftLeg.startY = seg.leftLeg.targetY;
+            seg.leftLeg.endX = seg.leftLeg.targetX;
+            seg.leftLeg.endY = seg.leftLeg.targetY;
+            
+            seg.rightLeg.baseX = seg.x + Math.cos(normalRight) * baseOffset;
+            seg.rightLeg.baseY = seg.y + Math.sin(normalRight) * baseOffset;
+            seg.rightLeg.targetX = seg.x + Math.cos(seg.angle - Math.PI / 2) * seg.legLength;
+            seg.rightLeg.targetY = seg.y + Math.sin(seg.angle - Math.PI / 2) * seg.legLength;
+            seg.rightLeg.startX = seg.rightLeg.targetX;
+            seg.rightLeg.startY = seg.rightLeg.targetY;
+            seg.rightLeg.endX = seg.rightLeg.targetX;
+            seg.rightLeg.endY = seg.rightLeg.targetY;
+        }
+        
+        this.skillSystem.setSegments(this.segments);
+        this.globalStepPhase = 0;
+        this.segmentsInitialized = true;
+        this.startupFrameCount = 0;
+        this.enemy = new Enemy(35000, '蜈蚣');
+    }
+
+    update(deltaTime) {
+        super.update(deltaTime);
+        if (this.gameResult && this.gameResult !== 'defeat') return;
+
+        const time = performance.now() / 1000;
+        const playerX = this.stickman ? this.stickman.x : this.canvas.width / 2;
+        const playerY = this.stickman ? this.stickman.y : this.canvas.height / 2;
+        const currentHP = this.enemy ? this.enemy.currentHP : 4000;
+        const maxHP = this.enemy ? this.enemy.maxHP : 4000;
+        const isPlayerDead = this.gameResult === 'defeat';
+
+        if (this.startupFrameCount < 3) {
+            this.startupFrameCount++;
+            return;
+        }
+
+        this.vMouse.updateWithChase(deltaTime, time, playerX, playerY, currentHP, maxHP, isPlayerDead);
+
+        if (this.chaseController) {
+            this.chaseController.updateSkillSystem(deltaTime, playerX, playerY, currentHP, maxHP);
+        }
+
+        this.segments[0].follow(this.vMouse.x, this.vMouse.y);
+        for (let i = 1; i < this.segments.length; i++) {
+            this.segments[i].follow(this.segments[i-1].x, this.segments[i-1].y);
+        }
+        this.globalStepPhase += deltaTime * 3;
+    }
+    
+    checkBulletCollisions() {
+        if (!this.bulletSystem || !this.enemy || this.enemy.isDead) return;
+        
+        const bullets = this.bulletSystem.bullets;
+        const enemyPositions = this.getEnemyHitboxes();
+        
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const bullet = bullets[i];
+            
+            for (const pos of enemyPositions) {
+                const dist = Math.hypot(bullet.x - pos.x, bullet.y - pos.y);
+                
+                if (dist < pos.radius + bullet.radius) {
+                    const damage = this.enemy.takeDamage(bullet.damage);
+                    this.combatSystem.addHitEffect(bullet.x, bullet.y, false);
+                    bullets.splice(i, 1);
+                    
+                    if (this.chaseController) {
+                        this.chaseController.onHit();
+                    }
+                    
+                    if (this.enemy.isDead) {
+                        this.onEnemyDefeated();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    getEnemyHitboxes() {
+        const hitboxes = [];
+        
+        for (let i = 0; i < this.segments.length; i++) {
+            const seg = this.segments[i];
+            let radius = this.config.bodyRadius * 0.9;
+            
+            if (i === 0) {
+                radius = this.config.bodyRadius * 2.5;
+            }
+            
+            hitboxes.push({
+                x: seg.x,
+                y: seg.y,
+                radius: radius
+            });
+            
+            if (seg.leftLeg) {
+                hitboxes.push({
+                    x: seg.leftLeg.targetX,
+                    y: seg.leftLeg.targetY,
+                    radius: 8
+                });
+            }
+            if (seg.rightLeg) {
+                hitboxes.push({
+                    x: seg.rightLeg.targetX,
+                    y: seg.rightLeg.targetY,
+                    radius: 8
+                });
+            }
+        }
+        
+        return hitboxes;
+    }
+
+    getPretextObstacles() {
+        const obstacles = super.getPretextObstacles();
+        if (this.segments && this.segments.length > 0) {
+            const step = Math.max(1, Math.floor(this.segments.length / 8));
+            for (let i = 0; i < this.segments.length; i += step) {
+                const seg = this.segments[i];
+                obstacles.push({ x: seg.x, y: seg.y, r: this.config.bodyRadius * 2.5 });
+            }
+            if (this.segments[this.segments.length - 1]) {
+                const tail = this.segments[this.segments.length - 1];
+                obstacles.push({ x: tail.x, y: tail.y, r: this.config.bodyRadius * 3 });
+            }
+        }
+        if (this.skillSystem && this.skillSystem.skills) {
+            for (const skill of this.skillSystem.skills) {
+                if (!skill.isDead && isFinite(skill.x) && isFinite(skill.y)) {
+                    obstacles.push({ x: skill.x, y: skill.y, r: 28 });
+                }
+            }
+        }
+        return obstacles;
+    }
+
+    draw() {
+        let flashAlpha = 0;
+        if (this.enemy && this.enemy.isFlashing()) {
+            flashAlpha = 0.5 + Math.sin(performance.now() * 0.05) * 0.3;
+        }
+        
+        if (flashAlpha > 0) {
+            this.ctx.save();
+            this.ctx.globalAlpha = 1 - flashAlpha;
+        }
+        
+        drawCentipedeBody(this.ctx, this.segments, this.config, this.globalStepPhase, deltaTime);
+        
+        for (let i = 0; i < this.segments.length; i++) {
+            const seg = this.segments[i];
+            const phaseOffset = i * 0.12;
+            const legStep = Math.sin(this.globalStepPhase + phaseOffset) > 0;
+            const { leftData, rightData } = seg.updateLegs(seg.angle, legStep, deltaTime);
+            
+            drawCentipedeLeg(this.ctx, leftData, seg.leftLeg.baseX, seg.leftLeg.baseY, this.config);
+            drawCentipedeLeg(this.ctx, rightData, seg.rightLeg.baseX, seg.rightLeg.baseY, this.config);
+        }
+
+        drawCentipedeHead(this.ctx, this.segments[0], this.config, this.globalStepPhase);
+        drawCentipedeTail(this.ctx, this.segments[this.segments.length - 1], this.globalStepPhase);
+        
+        if (this.skillSystem) {
+            this.skillSystem.draw(this.ctx);
+        }
+        
+        if (flashAlpha > 0) {
+            this.ctx.restore();
+        }
+        
+        super.draw();
+    }
+    
+    checkPlayerEnemyCollision() {
+        super.checkPlayerEnemyCollision();
+        
+        if (this.skillSystem && this.stickman && !this.combatSystem.isInvincible) {
+            const playerPos = this.stickman.getBodyCenter();
+            const damage = this.skillSystem.checkPlayerCollision(
+                playerPos.x, 
+                playerPos.y, 
+                this.stickman.collisionRadius
+            );
+            
+            if (damage > 0 && this.combatSystem.takeDamage()) {
+                this.combatSystem.addHitEffect(this.stickman.x, this.stickman.y, true);
+                
+                const headX = this.segments[0].x;
+                const headY = this.segments[0].y;
+                this.pushPlayerAway(headX, headY);
+                
+                if (this.combatSystem.playerLives <= 0) {
+                    this.onPlayerDefeated();
+                }
+            }
+        }
+    }
+
+    onPlayerDefeated() {
+        super.onPlayerDefeated();
+        if (this.skillSystem) {
+            this.skillSystem.clearAllSkills();
+        }
+    }
+
+    cleanup() {
+        super.cleanup();
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.segments = [];
+    }
+}
+
+class LevelSpider extends BaseLevel {
+    constructor(canvas, ctx) {
+        super(canvas, ctx, 2);
+        this.config = {
+            cephalothoraxRadius: 32,
+            abdomenRadius: 48,
+            legSegments: [50, 55, 45, 35],
+            stepDistance: 35,
+            stepHeight: 30,
+            stepSpeed: 5,
+            followSpeed: 0.35,
+            lineWidth: 2.2,
+            legThickness: 5
+        };
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.spider = null;
+        this.chaseController = null;
+    }
+
+    init() {
+        super.init();
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        window.addEventListener('resize', () => this.explorationMap.resize(this.canvas.width, this.canvas.height));
+        
+        this.vMouse = new SpiderVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new SpiderChaseController(this.vMouse, this.config);
+        this.vMouse.setChaseController(this.chaseController);
+        this.spider = new SpiderGame(this.canvas, this.config);
+        
+        this.enemy = new Enemy(20000, '蜘蛛');
+    }
+    
+    initEnemy() {
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        this.vMouse = new SpiderVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new SpiderChaseController(this.vMouse, this.config);
+        this.vMouse.setChaseController(this.chaseController);
+        this.spider = new SpiderGame(this.canvas, this.config);
+        this.enemy = new Enemy(20000, '蜘蛛');
+    }
+
+    update(deltaTime) {
+        super.update(deltaTime);
+        if (this.gameResult && this.gameResult !== 'defeat') return;
+        
+        const playerX = this.stickman ? this.stickman.x : this.canvas.width / 2;
+        const playerY = this.stickman ? this.stickman.y : this.canvas.height / 2;
+        const currentHP = this.enemy ? this.enemy.currentHP : 5000;
+        const maxHP = this.enemy ? this.enemy.maxHP : 5000;
+        const isPlayerDead = this.gameResult === 'defeat';
+        
+        this.vMouse.updateWithChase(deltaTime, playerX, playerY, currentHP, maxHP, isPlayerDead);
+        this.spider.update(this.vMouse.x, this.vMouse.y, deltaTime);
+    }
+    
+    checkBulletCollisions() {
+        if (!this.bulletSystem || !this.enemy || this.enemy.isDead) return;
+        
+        const bullets = this.bulletSystem.bullets;
+        const enemyPositions = this.getEnemyHitboxes();
+        
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const bullet = bullets[i];
+            
+            for (const pos of enemyPositions) {
+                const dist = Math.hypot(bullet.x - pos.x, bullet.y - pos.y);
+                
+                if (dist < pos.radius + bullet.radius) {
+                    const damage = this.enemy.takeDamage(bullet.damage);
+                    this.combatSystem.addHitEffect(bullet.x, bullet.y, false);
+                    bullets.splice(i, 1);
+                    
+                    if (this.chaseController) {
+                        this.chaseController.onHit();
+                    }
+                    
+                    if (this.enemy.isDead) {
+                        this.onEnemyDefeated();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    getEnemyHitboxes() {
+        if (!this.spider) return [];
+        
+        const hitboxes = [
+            {
+                x: this.spider.x,
+                y: this.spider.y,
+                radius: this.config.cephalothoraxRadius * 1.2
+            },
+            {
+                x: this.spider.abdomenX,
+                y: this.spider.abdomenY,
+                radius: this.config.abdomenRadius * 0.9
+            }
+        ];
+        
+        if (this.spider.legs) {
+            for (const leg of this.spider.legs) {
+                if (leg.joints && leg.joints.length >= 4) {
+                    for (let i = 0; i < 4; i++) {
+                        hitboxes.push({
+                            x: leg.joints[i].x,
+                            y: leg.joints[i].y,
+                            radius: 12
+                        });
+                    }
+                    
+                    for (let i = 0; i < 3; i++) {
+                        const j1 = leg.joints[i];
+                        const j2 = leg.joints[i + 1];
+                        
+                        for (let t = 0.25; t <= 0.75; t += 0.25) {
+                            hitboxes.push({
+                                x: j1.x + (j2.x - j1.x) * t,
+                                y: j1.y + (j2.y - j1.y) * t,
+                                radius: 8
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        
+        return hitboxes;
+    }
+
+    getPretextObstacles() {
+        const obstacles = super.getPretextObstacles();
+        if (this.spider) {
+            obstacles.push({ x: this.spider.x, y: this.spider.y, r: this.config.cephalothoraxRadius * 2.5 });
+            obstacles.push({ x: this.spider.abdomenX, y: this.spider.abdomenY, r: this.config.abdomenRadius * 1.8 });
+        }
+        if (this.spider && this.spider.legs) {
+            for (const leg of this.spider.legs) {
+                if (leg.joints && leg.joints.length >= 4) {
+                    const tip = leg.joints[3];
+                    if (isFinite(tip.x) && isFinite(tip.y)) {
+                        obstacles.push({ x: tip.x, y: tip.y, r: 16 });
+                    }
+                }
+            }
+        }
+        return obstacles;
+    }
+
+    draw() {
+        let flashAlpha = 0;
+        if (this.enemy && this.enemy.isFlashing()) {
+            flashAlpha = 0.5 + Math.sin(performance.now() * 0.05) * 0.3;
+        }
+        
+        if (flashAlpha > 0) {
+            this.ctx.save();
+            this.ctx.globalAlpha = 1 - flashAlpha;
+        }
+        
+        this.spider.draw();
+        
+        if (flashAlpha > 0) {
+            this.ctx.restore();
+        }
+        
+        super.draw();
+    }
+
+    cleanup() {
+        super.cleanup();
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.spider = null;
+    }
+}
+
+class LevelDragon extends BaseLevel {
+    constructor(canvas, ctx) {
+        super(canvas, ctx, 3);
+        this.config = {
+            segmentCount: 50,
+            segmentLength: 12,
+            slitherAmplitude: 45,
+            slitherSpeed: 6.5,
+            followSpeed: 0.9,
+            legIndices: [10, 36]
+        };
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.dragon = null;
+        this.chaseController = null;
+        this.fireSystem = null;
+    }
+
+    init() {
+        super.init();
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        window.addEventListener('resize', () => this.explorationMap.resize(this.canvas.width, this.canvas.height));
+        
+        this.vMouse = new DragonVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new DragonChaseController(this.vMouse, this.config);
+        this.fireSystem = new DragonFireBreathSystem(this.canvas, this.chaseController);
+        this.vMouse.setChaseController(this.chaseController);
+        this.dragon = new DragonGame(this.canvas, this.config);
+        
+        this.enemy = new Enemy(30000, '祖龙');
+    }
+    
+    initEnemy() {
+        this.explorationMap = new ExplorationMap(this.canvas.width, this.canvas.height);
+        this.vMouse = new DragonVirtualMouse(this.canvas, this.config, this.explorationMap);
+        this.chaseController = new DragonChaseController(this.vMouse, this.config);
+        this.fireSystem = new DragonFireBreathSystem(this.canvas, this.chaseController);
+        this.vMouse.setChaseController(this.chaseController);
+        this.dragon = new DragonGame(this.canvas, this.config);
+        this.enemy = new Enemy(30000, '祖龙');
+    }
+
+    update(deltaTime) {
+        super.update(deltaTime);
+        if (this.gameResult && this.gameResult !== 'defeat') return;
+        
+        const time = performance.now() / 1000;
+        const playerX = this.stickman ? this.stickman.x : this.canvas.width / 2;
+        const playerY = this.stickman ? this.stickman.y : this.canvas.height / 2;
+        const currentHP = this.enemy ? this.enemy.currentHP : 10000;
+        const maxHP = this.enemy ? this.enemy.maxHP : 10000;
+        const isPlayerDead = this.gameResult === 'defeat';
+        
+        this.vMouse.updateWithChase(deltaTime, time, playerX, playerY, currentHP, maxHP, isPlayerDead);
+        this.dragon.update(this.vMouse.x, this.vMouse.y, deltaTime, time);
+        
+        if (this.chaseController && this.fireSystem) {
+            const isChasing = this.chaseController.isChasing;
+            this.fireSystem.headSegment = this.dragon.segments[0];
+            this.fireSystem.update(deltaTime, playerX, playerY, isChasing, currentHP / maxHP);
+        }
+    }
+    
+    checkBulletCollisions() {
+        if (!this.bulletSystem || !this.enemy || this.enemy.isDead) return;
+        
+        const bullets = this.bulletSystem.bullets;
+        const enemyPositions = this.getEnemyHitboxes();
+        
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const bullet = bullets[i];
+            
+            for (const pos of enemyPositions) {
+                const dist = Math.hypot(bullet.x - pos.x, bullet.y - pos.y);
+                
+                if (dist < pos.radius + bullet.radius) {
+                    const damage = this.enemy.takeDamage(bullet.damage);
+                    this.combatSystem.addHitEffect(bullet.x, bullet.y, false);
+                    bullets.splice(i, 1);
+                    
+                    if (this.chaseController) {
+                        this.chaseController.onHit();
+                    }
+                    
+                    if (this.enemy.isDead) {
+                        this.onEnemyDefeated();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    getEnemyHitboxes() {
+        if (!this.dragon || !this.dragon.segments) return [];
+        
+        const hitboxes = [];
+        const time = performance.now() / 1000;
+        
+        for (let i = 0; i < this.dragon.segments.length; i++) {
+            const seg = this.dragon.segments[i];
+            hitboxes.push({
+                x: seg.x,
+                y: seg.y,
+                radius: seg.radius * 1.2
+            });
+        }
+        
+        if (this.dragon.legs) {
+            for (const leg of this.dragon.legs) {
+                if (leg.ik) {
+                    const joints = leg.ik.getJoints();
+                    hitboxes.push({
+                        x: joints.j1x,
+                        y: joints.j1y,
+                        radius: 12
+                    });
+                    hitboxes.push({
+                        x: joints.ex,
+                        y: joints.ey,
+                        radius: 10
+                    });
+                }
+            }
+        }
+        
+        const whiskers = this.dragon.getWhiskerPositions(time);
+        for (const w of whiskers) {
+            hitboxes.push(w);
+        }
+        
+        return hitboxes;
+    }
+
+    getPretextObstacles() {
+        const obstacles = super.getPretextObstacles();
+        if (this.dragon && this.dragon.segments) {
+            const step = Math.max(1, Math.floor(this.dragon.segments.length / 10));
+            for (let i = 0; i < this.dragon.segments.length; i += step) {
+                const seg = this.dragon.segments[i];
+                obstacles.push({ x: seg.x, y: seg.y, r: seg.radius * 3 });
+            }
+        }
+        return obstacles;
+    }
+
+    draw() {
+        const time = performance.now() / 1000;
+        
+        let flashAlpha = 0;
+        if (this.enemy && this.enemy.isFlashing()) {
+            flashAlpha = 0.5 + Math.sin(performance.now() * 0.05) * 0.3;
+        }
+        
+        if (flashAlpha > 0) {
+            this.ctx.save();
+            this.ctx.globalAlpha = 1 - flashAlpha;
+        }
+        
+        for (const leg of this.dragon.legs) drawDragonLeg(ctx, leg, this.dragon.segments[leg.index].angle);
+        drawDragonTail(ctx, this.dragon.segments[this.dragon.segments.length - 1], time);
+        drawDragonBody(ctx, this.dragon.segments, time);
+        drawJointMuscles(ctx, this.dragon);
+        drawDragonHead(ctx, this.dragon.segments[0], time);
+        
+        if (this.fireSystem) {
+            this.fireSystem.headSegment = this.dragon.segments[0];
+            this.fireSystem.draw(this.ctx);
+        }
+        
+        if (flashAlpha > 0) {
+            this.ctx.restore();
+        }
+        
+        super.draw();
+    }
+
+    checkPlayerEnemyCollision() {
+        super.checkPlayerEnemyCollision();
+        
+        if (this.fireSystem && this.stickman && !this.combatSystem.isInvincible) {
+            const playerPos = this.stickman.getBodyCenter();
+            const damage = this.fireSystem.checkPlayerCollision(
+                playerPos.x,
+                playerPos.y,
+                this.stickman.collisionRadius
+            );
+            
+            if (damage > 0 && this.combatSystem.takeDamage()) {
+                this.combatSystem.addHitEffect(this.stickman.x, this.stickman.y, true);
+                
+                if (this.combatSystem.playerLives <= 0) {
+                    this.onPlayerDefeated();
+                }
+            }
+        }
+    }
+
+    onPlayerDefeated() {
+        super.onPlayerDefeated();
+        if (this.fireSystem) {
+            this.fireSystem.clearAll();
+        }
+    }
+
+    cleanup() {
+        super.cleanup();
+        this.explorationMap = null;
+        this.vMouse = null;
+        this.dragon = null;
+    }
+}
+
+function startLevel(levelNum) {
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('levelIndicator').classList.remove('hidden');
+    
+    const levelNames = ['', '蜈蚣', '蜘蛛', '祖龙'];
+    document.getElementById('levelIndicator').textContent = `当前: 第${levelNum}关 - ${levelNames[levelNum]}`;
+    
+    if (currentLevel) currentLevel.cleanup();
+    
+    switch(levelNum) {
+        case 1:
+            currentLevel = new LevelCentipede(canvas, ctx);
+            break;
+        case 2:
+            currentLevel = new LevelSpider(canvas, ctx);
+            break;
+        case 3:
+            currentLevel = new LevelDragon(canvas, ctx);
+            break;
+    }
+    
+    currentLevel.init();
+    pretextLayer.init();
+    gameState = 'playing';
+}
+
+function returnToMenu() {
+    if (currentLevel) currentLevel.cleanup();
+    currentLevel = null;
+    pretextLayer.destroy();
+    document.getElementById('menuOverlay').classList.remove('hidden');
+    document.getElementById('levelIndicator').classList.add('hidden');
+    gameState = 'menu';
+}
+
+document.addEventListener('keydown', (e) => {
+    keys[e.key.toLowerCase()] = true;
+
+    if (e.key === 'Escape') returnToMenu();
+
+    if (currentLevel && currentLevel.handleKeyDown) {
+        currentLevel.handleKeyDown(e);
+    }
+});
+
+document.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+    
+    if (currentLevel && currentLevel.handleKeyUp) {
+        currentLevel.handleKeyUp(e);
+    }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (currentLevel && currentLevel.handleMouseDown) {
+        currentLevel.handleMouseDown(e);
+    }
+});
+
+canvas.addEventListener('mouseup', (e) => {
+    if (currentLevel && currentLevel.handleMouseUp) {
+        currentLevel.handleMouseUp(e);
+    }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+    if (currentLevel && currentLevel.handleMouseMove) {
+        currentLevel.handleMouseMove(e);
+    }
+});
+
+canvas.addEventListener('mouseleave', () => {
+    if (currentLevel && currentLevel.handleMouseLeave) {
+        currentLevel.handleMouseLeave();
+    }
+});
+
+let lastTime = 0;
+let deltaTime = 0;
+
+function animate(timestamp) {
+    deltaTime = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (gameState === 'playing' && currentLevel) {
+        currentLevel.update(deltaTime);
+        currentLevel.draw();
+
+        if (pretextLayer && currentLevel.getPretextObstacles) {
+            const obstacles = currentLevel.getPretextObstacles();
+            pretextLayer.setObstacles(obstacles);
+            pretextLayer.render();
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
